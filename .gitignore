@@ -23,6 +23,7 @@ qa/*
 !qa/make_repro_variant.py
 !qa/test_filemod_order.py
 !qa/test_performance.py
+!qa/test_body_override.py
 qa-tables/
 *.arc
 *.fdata

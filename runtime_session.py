@@ -3,6 +3,7 @@
 import configparser
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path, PureWindowsPath
 import runpy
@@ -347,6 +348,20 @@ def _add_mod_paths(game):
                 sys.path.append(str(sub))
 
 
+def _body_height_override(options):
+    """Return the optional [BodyOverride] Height value, or None when blank."""
+    text = options.get("BodyOverride", "Height", fallback="").strip()
+    if not text:
+        return None
+    try:
+        height = float(text)
+    except ValueError:
+        raise ValueError("Invalid [BodyOverride] Height; use a number such as 0.9") from None
+    if not math.isfinite(height) or not 0.5 <= height <= 1.5:
+        raise ValueError("Invalid [BodyOverride] Height; expected a value from 0.5 to 1.5")
+    return height
+
+
 def prepare_for_game(game_path):
     """Called once by the in-process DLL without a shell or temporary files."""
     game = Path(game_path)
@@ -359,6 +374,11 @@ def prepare_for_game(game_path):
     slot = options.get("AOT2", "Slot", fallback="").strip()
     slot = int(slot) if slot else aot2_selected_slot()
     selected = profile(aot2, Path(save) if save else aot2_default_save_dir(), slot)
+    height = _body_height_override(options)
+    if height is not None:
+        selected = dict(selected)
+        selected["sliders"] = dict(selected["sliders"])
+        selected["sliders"]["0xac"] = height
     hide_cape = options.getboolean("Appearance", "HideCapeAtHeadquarters", fallback=True)
     import_equipment = options.getboolean("Equipment", "ImportEquipment", fallback=True)
     return stream_bytes(aot2, game, selected, hide_cape_at_hq=hide_cape, save_dir=save, slot=slot,

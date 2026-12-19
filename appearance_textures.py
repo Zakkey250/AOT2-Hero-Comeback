@@ -209,6 +209,71 @@ def _levels(header):
     return levels
 
 
+def _encode_bc1_mip(pixels, block_columns, block_rows):
+    import numpy as np
+
+    height, width, _ = pixels.shape
+    padded_height, padded_width = block_rows * 4, block_columns * 4
+    if (padded_height, padded_width) != (height, width):
+        pixels = np.pad(pixels, ((0, padded_height - height), (0, padded_width - width), (0, 0)), mode="edge")
+    blocks = (pixels.reshape(block_rows, 4, block_columns, 4, 4)
+              .transpose(0, 2, 1, 3, 4).reshape(-1, 16, 4))
+    output = bytearray()
+    # Limit temporary arrays so a large 2048-square texture stays compact.
+    for first in range(0, len(blocks), 8192):
+        chunk = blocks[first:first + 8192]
+        red, green, blue = (chunk[:, :, 2].astype(np.int32), chunk[:, :, 1].astype(np.int32),
+                            chunk[:, :, 0].astype(np.int32))
+
+        def endpoint(values, bits):
+            high = (values.max(axis=1) * ((1 << bits) - 1) + 127) // 255
+            low = (values.min(axis=1) * ((1 << bits) - 1) + 127) // 255
+            return high, low
+
+        rh, gh, bh = endpoint(red, 5), endpoint(green, 6), endpoint(blue, 5)
+        high = (rh[0] << 11) | (gh[0] << 5) | bh[0]
+        low = (rh[1] << 11) | (gh[1] << 5) | bh[1]
+        bad = high <= low
+        low = np.where(bad, np.where(low >= 0xFFFF, 0xFFFE, low), low)
+        high = np.where(bad, np.where(low >= 0xFFFF, 0xFFFF, low + 1), high)
+
+        def expand(code):
+            r, g, b = (code >> 11) & 31, (code >> 5) & 63, code & 31
+            return np.stack(((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)), axis=1)
+
+        palette = np.empty((len(chunk), 4, 3), dtype=np.int32)
+        palette[:, 0], palette[:, 1] = expand(high), expand(low)
+        palette[:, 2] = (2 * palette[:, 0] + palette[:, 1]) // 3
+        palette[:, 3] = (palette[:, 0] + 2 * palette[:, 1]) // 3
+        rgb = chunk[:, :, (2, 1, 0)].astype(np.int32)
+        distance = ((rgb[:, :, None, :] - palette[:, None, :, :]) ** 2).sum(axis=3)
+        indices = distance.argmin(axis=2).astype(np.uint64)
+        packed = (indices << (np.arange(16, dtype=np.uint64) * 2)).sum(axis=1)
+        words = high.astype(np.uint64) | (low.astype(np.uint64) << 16) | (packed << 32)
+        output.extend(words.astype("<u8").tobytes())
+    return bytes(output)
+
+
+def _encode_bc1_chain(header, image):
+    """Re-encode an opaque BGRA8 mip chain expanded by _expand() as BC1."""
+    import numpy as np
+
+    width = 1 << (header[2] & 15)
+    height = 1 << (header[2] >> 4)
+    mips = header[0] >> 4
+    raw = np.frombuffer(image, dtype=np.uint8)
+    offset = 0
+    output = bytearray()
+    for i in range(mips):
+        current_width, current_height = max(1, width >> i), max(1, height >> i)
+        pixels = raw[offset:offset + current_width * current_height * 4].reshape(current_height, current_width, 4)
+        offset += current_width * current_height * 4
+        output.extend(_encode_bc1_mip(pixels, max(1, current_width >> 2), max(1, current_height >> 2)))
+    if offset != len(raw):
+        raise ValueError("Expanded texture mip length does not match its header")
+    return bytes(output)
+
+
 def _source(source, info):
     if len(source) < 32 or source[:8] != b"GT1G0600":
         raise ValueError("Expected a complete AOT2 GT1G0600 texture archive")
@@ -286,6 +351,8 @@ def convert_texture(db, source: bytes, info: dict, *, adjustments=None, normal=F
     (usage, subtype) = (3, 0) only. The eye's (3, 8) already stores RGB
     normals with height in alpha, as sampled by DX11 fragment shader [28].
     """
+    import numpy as np
+
     key = None
     if cache is not None:
         cached_key = _cache_key(source, info, adjustments, normal)
@@ -299,6 +366,9 @@ def convert_texture(db, source: bytes, info: dict, *, adjustments=None, normal=F
     hsv = tuple(adjustments)[:3] if adjustments is not None else (0, 0, 1)
     if normal or hsv != (0, 0, 1):
         image = _expand(header, image, levels, hsv, normal)
+        if not normal and header[1] == 0x59 and (np.frombuffer(image, dtype=np.uint8)[3::4] == 255).all():
+            image = _encode_bc1_chain(header, image)
+            return _pack_texture(db, header, image)
         header = header[:1] + bytes([_BGRA8]) + header[2:]
     result = _pack_texture(db, header, image)
     if key is not None:
@@ -326,6 +396,11 @@ def equipment_reflectance(db, source, albedo, cache=None):
     # expects linear reflected color, so use the transferred base color.
     pixels[:, :3] = np.rint((.035 + .7 * linear) * 255).astype(np.uint8)
     pixels[:, 3] = 255
+    bc1_header = bytearray(header)
+    bc1_header[1], bc1_header[19] = 0x59, 0
+    if bytes(bc1_header[:3]) != b"\x80\x59\x99":
+        compressed = _encode_bc1_chain(bytes(bc1_header), pixels.astype(np.uint8).tobytes())
+        return _pack_texture(db, bytes(bc1_header), compressed)
     desc = bytearray(header)
     desc[1], desc[19] = _BGRA8, 0
     result = _pack_texture(db, desc, pixels.tobytes())
