@@ -348,18 +348,40 @@ def _add_mod_paths(game):
                 sys.path.append(str(sub))
 
 
-def _body_height_override(options):
-    """Return the optional [BodyOverride] Height value, or None when blank."""
-    text = options.get("BodyOverride", "Height", fallback="").strip()
-    if not text:
-        return None
-    try:
-        height = float(text)
-    except ValueError:
-        raise ValueError("Invalid [BodyOverride] Height; use a number such as 0.9") from None
-    if not math.isfinite(height) or not 0.5 <= height <= 1.5:
-        raise ValueError("Invalid [BodyOverride] Height; expected a value from 0.5 to 1.5")
-    return height
+BODY_SLIDERS = {"width": "0x9c", "chest": "0xa0", "arm": "0xa8", "height": "0xac", "leg": "0xb0"}
+
+
+def _body_overrides(options):
+    """Return the ordered nonblank [BodyOverride] values keyed by slider name."""
+    applied = {}
+    if not options.has_section("BodyOverride"):
+        return applied
+    for name in BODY_SLIDERS:
+        text = options.get("BodyOverride", name, fallback="").strip()
+        if not text:
+            continue
+        try:
+            value = float(text)
+        except ValueError:
+            raise ValueError(f"BodyOverride {name} must be a number such as 0.9") from None
+        # AOT2's saved height range tops out at 1.2. A report of 1.7 glitched the
+        # whole character, so keep height stricter while the other body sliders
+        # retain the wider 0.5-2.0 range accepted by the reporter's patch.
+        upper = 1.2 if name == "height" else 2.0
+        if not math.isfinite(value) or not 0.5 <= value <= upper:
+            raise ValueError(f"BodyOverride {name} must be between 0.5 and {upper:g}")
+        applied[name] = value
+    return applied
+
+
+def _body_report(selected, overrides):
+    """Append the numeric body sliders and any INI overrides to the runtime report."""
+    text = "; body " + ", ".join(
+        f"{name}={selected['sliders'][key]:.3f}"
+        for name, key in BODY_SLIDERS.items() if selected["sliders"].get(key) is not None)
+    if overrides:
+        text += " (override: " + ", ".join(f"{name}={value:g}" for name, value in overrides.items()) + ")"
+    return text
 
 
 def prepare_for_game(game_path):
@@ -374,12 +396,15 @@ def prepare_for_game(game_path):
     slot = options.get("AOT2", "Slot", fallback="").strip()
     slot = int(slot) if slot else aot2_selected_slot()
     selected = profile(aot2, Path(save) if save else aot2_default_save_dir(), slot)
-    height = _body_height_override(options)
-    if height is not None:
+    overrides = _body_overrides(options)
+    if overrides:
         selected = dict(selected)
         selected["sliders"] = dict(selected["sliders"])
-        selected["sliders"]["0xac"] = height
+        for name, value in overrides.items():
+            selected["sliders"][BODY_SLIDERS[name]] = value
     hide_cape = options.getboolean("Appearance", "HideCapeAtHeadquarters", fallback=True)
     import_equipment = options.getboolean("Equipment", "ImportEquipment", fallback=True)
-    return stream_bytes(aot2, game, selected, hide_cape_at_hq=hide_cape, save_dir=save, slot=slot,
-                        import_equipment=import_equipment)
+    result = list(stream_bytes(aot2, game, selected, hide_cape_at_hq=hide_cape, save_dir=save, slot=slot,
+                               import_equipment=import_equipment))
+    result[-1] += _body_report(selected, overrides)
+    return tuple(result)

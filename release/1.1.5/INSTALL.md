@@ -23,7 +23,7 @@ Edit `plugins\HeroComebackRuntime.ini` while AOT3 is closed. Changes take effect
 - `[Equipment] ImportEquipment=1` imports the equipped AOT2 blade, scabbards, and mobility gear. Set it to `0` to keep AOT3's battle equipment and import appearance only (the 1.1.0 behavior). If equipment conversion encounters a problem, the plugin logs the reason and continues with appearance only.
 - `[Appearance] HideCapeAtHeadquarters=1` hides the returning member's cape at Corps Headquarters. Set it to `0` to show the cape there.
 - `[AOT2] Slot=` uses the slot selected in AOT2 when left blank. `Slot=1` selects the second slot. `GameDirectory` and `SaveDirectory` can override automatic detection of the AOT2 game folder and its `SAVEDATA` folder.
-- `[BodyOverride] Height=` is optional. Add the section with a value such as `Height=0.9` (range 0.5–1.5) to change only the imported body's height scale without editing the AOT2 save. Leave it blank to use the AOT2 height slider. A lower value can give the stock cape more clearance on a tall avatar.
+- `[BodyOverride]` is optional. It accepts `width`, `chest`, `arm`, `height`, and `leg` values and changes only the imported body without editing the AOT2 save. Width/chest/arm/leg accept 0.5–2.0; height accepts 0.5–1.2 (above 1.2 can glitch the character). Leave a value blank to use the AOT2 slider. Example: `height=0.9` can give the stock cape more clearance on a tall avatar. The runtime log prints the applied body values and overrides.
 
 ### Outfit Framework
 
@@ -65,7 +65,7 @@ AOT3を終了して `plugins\HeroComebackRuntime.ini` を編集します。変�
 - `[Equipment] ImportEquipment=1` で、AOT2で装備していたブレード・鞘・立体機動装置を引き継ぎます。`0` にするとAOT3側の戦闘装備のまま容姿だけを引き継ぎます（1.1.0と同じ動作）。装備の変換で問題が発生した場合は、理由をログに記録し、容姿のみで続行します。
 - `[Appearance] HideCapeAtHeadquarters=1` で兵団基地にいる「彼」のマントを隠します。基地でも着用させるには `0` にします。
 - `[AOT2] Slot=` は空欄ならAOT2で最後に選んだスロットを使います。`Slot=1` は2番目のスロットです。自動検出で見つからない場合は `GameDirectory` と `SaveDirectory` でAOT2のゲームフォルダーと `SAVEDATA` フォルダーを指定できます。
-- `[BodyOverride] Height=` は任意です。セクションを追加し、`Height=0.9` のように指定します（範囲0.5～1.5）。AOT2のセーブを編集せずに、インポートする身体の身長スケールだけを変更できます。空欄ならAOT2の身長スライダーを使用します。背の高いアバターでは、低めの値にすると標準マントのクリアランスが改善する場合があります。
+- `[BodyOverride]` は任意です。`width`・`chest`・`arm`・`height`・`leg` を指定でき、AOT2のセーブを編集せずにインポートする身体だけを変更します。width/chest/arm/legは0.5～2.0、heightは0.5～1.2です（1.2超はキャラクターが異常になる場合があります）。空欄ならAOT2のスライダー値を使用します。例: `height=0.9` で背の高いアバターの標準マントに余裕ができます。実行時ログには適用後の体型値と上書き内容が出力されます。
 
 ### Outfit Framework
 

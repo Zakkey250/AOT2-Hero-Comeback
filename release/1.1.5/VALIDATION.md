@@ -1,16 +1,16 @@
 # Validation — AOT2 Hero Comeback 1.1.5
 
-## 1.1.5 body height override, compressed textures, and loading-footprint work
+## 1.1.5 body slider overrides, compressed textures, and loading-footprint work
 
 Further reports:
 
-- The 1.1.4 arm-collider enlargement made the cape clipping "more or less fixed" at AOT2 height 1.0; a small spot above the chest remained in the reporter's HQ/mission screenshots. At about 0.9 the cape looked like the mod's reference screenshots.
-- The reporter does not use Outfit Framework and uses a female avatar. They asked for an INI-only body height override (`[BodyOverride] Height=0.9`) so the AOT2 save does not need editing.
+- The 1.1.4 arm-collider enlargement made the cape clipping "more or less fixed" at AOT2 height 1.0; a small spot above the chest remained in the reporter's HQ/mission screenshots. At about 0.9 the cape looked like the mod's reference screenshots. The reporter later confirmed that Height=1.0 mostly fixed the clipping, that Height=1.7 glitched the whole character, and that AOT2's maximum height is 1.2.
+- The reporter does not use Outfit Framework and uses a female avatar. They manually extended the INI body override to `width`/`chest`/`arm`/`height`/`leg` and to report applied values in the runtime log. Their version did not use the 1.1.5 package; the changes below incorporate it into unreleased 1.1.5.
 - The reporter still saw very long scene loading times on a low-end system with AOT2 on an HDD (about 10 minutes per scene); this is now the largest reported bottleneck. The AOT2 cape is not used because it deforms badly under AOT3 cloth physics; Hero Comeback uses the AOT3 stock cape.
 
 Changes:
 
-- Added an optional `[BodyOverride] Height=` setting to `runtime_settings.ini`. `runtime_session.prepare_for_game()` reads it through `_body_height_override()` (0.5–1.5, blank uses the AOT2 saved slider) and writes only the selected profile's height slider (`0xac`) for this launch. The AOT2 save is never modified; 0.9 is only an example, not a forced default.
+- Extended the optional `[BodyOverride]` section to `width`, `chest`, `arm`, `height`, and `leg`. `runtime_session._body_overrides()` reads them (blank uses the AOT2 saved slider); width/chest/arm/leg accept 0.5–2.0 and height accepts 0.5–1.2, because the reporter's 1.7 test glitched the character. `prepare_for_game()` writes only the selected in-memory sliders for this launch and never edits the AOT2 save. The log now appends all five resulting values and an override list, for example `; body width=1.095, chest=1.000, arm=1.080, height=1.000, leg=1.080 (override: chest=1, height=1)`.
 - Added a BC1 encoder in `appearance_textures.py` (`_encode_bc1_chain` / `_encode_bc1_mip`). Opaque color-adjusted BC1 albedos and equipment reflectance maps are re-encoded to BC1 instead of staying uncompressed BGRA8. Unsupported cases (normal maps, BC1 textures with alpha, non-BC1 sources, the stock hair template shape) remain on the previous path. The BC1 round-trip is validated by `unpack_texture()` for every packed texture.
 - This is a loading-footprint change only; no hardware-specific speedup is claimed for low-end HDD systems.
 
@@ -18,8 +18,8 @@ Measurements and tests:
 
 - The Blazing-set offline conversion went from 9.24 s / container 98,765,657 bytes (1.1.4 code) to 16.72 s / container 85,973,636 bytes (1.1.5 code). Converted asset payloads fell from 94.18 MB to 81.98 MB. BGRA8 texture payloads went from 35 textures / 34.40 MB to 17 textures / 12.91 MB, and BC1 payloads from 12 textures / 6.11 MB to 30 textures / 15.40 MB. Resource count stayed 129.
 - The synthetic Perfected ultimate set with the height override 0.9 converted in 16.51 s, produced 129 resources, and reported `gear 真式刀身・極, 真式鞘・極, 真式装置・極`; its container was 84,721,285 bytes.
-- `qa/test_filemod_order.py` (11), `qa/test_performance.py` (5), and new `qa/test_body_override.py` (4) pass: 20 tests total. The new tests cover a blank override, 0.9/1.0, non-numeric input, out-of-range values, NaN and infinity.
-- In-game 1.1.5 smoke with the normal INI (height override blank, so the saved AOT2 slider was used) and Outfit Framework B:
+- `qa/test_filemod_order.py` (11), `qa/test_performance.py` (5), and new `qa/test_body_override.py` (8) pass: 24 tests total. The body tests cover a missing section, blank values, all five sliders, the reported example, unknown names, non-numeric input, the height cap, the wider range for the other sliders, and the exact log format.
+- In-game 1.1.5 smoke of the BC1 texture build with the normal INI (height override blank, so the saved AOT2 slider was used) and Outfit Framework B:
 
 ```
 01:50:18 [52904] Starting in-process AOT2 appearance and equipment conversion
@@ -30,7 +30,8 @@ Measurements and tests:
 ```
 
 - The game reached the headquarters scene and rendered without crashing after loading the BC1-recompressed textures. The game was then closed; the AOT3 save files matched the pre-test backup, the RuntimeCache was removed, and the ordinary INI was retained. The reporter's Height=0.9 visual comparison and the low-end load-time benefit have not been independently verified.
-- Final runtime files: `zzHeroComebackRuntime.dll` SHA-256 `F13FDA24E47A8B7E3EDE67BB74DA968C08F93D27D2CE68DE44077568DD00C535`; `HeroConverter.dll` `540254E22A8F4E391008055C5B47ECCD9B874AE016B7BDA7B140B2DE04103ACB`; `runtime_session.py` `E2ED8C79DB80A8079F3E3D77D4B7D4915446DA3B771E852D074046217ED7CE34`; `appearance_textures.py` `EE1AC93BB3DC60522CF45A729A32129A4BEAB22A58DEFDCACA829817FC80E7E0`.
+- The final BodyOverride/log change was smoke-launched separately with PID `36136`. Its log showed `08:41:20 [36136] Starting ...`, `08:41:38 ... provider ready`, and `AOT2 slot 0000; 129 resources; index from Outfit Framework B; HQ cape hidden; gear ブレイジングブレイド, ブレイジングアクセル, ブレイジングマシーナリー; body width=1.005, chest=1.465, arm=1.040, height=0.954, leg=1.060`, followed by `Opened converted AOT2 appearance from RAM` at `08:41:44`. No override was set in that INI. The game was closed after the conversion; saves were unchanged and the runtime cache was removed. A Height override itself was verified only by unit tests and the offline Perfected conversion above, not by an in-game height comparison here.
+- Final runtime files: `zzHeroComebackRuntime.dll` SHA-256 `F13FDA24E47A8B7E3EDE67BB74DA968C08F93D27D2CE68DE44077568DD00C535`; `HeroConverter.dll` `540254E22A8F4E391008055C5B47ECCD9B874AE016B7BDA7B140B2DE04103ACB`; `runtime_session.py` `5235F08CC74447243BF302CDDFC6678EE040FC3FAD645C7A0C5F570C14DD06EE`; `appearance_textures.py` `EE1AC93BB3DC60522CF45A729A32129A4BEAB22A58DEFDCACA829817FC80E7E0`.
 
 ---
 

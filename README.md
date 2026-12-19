@@ -9,11 +9,11 @@ Source code for **AOT2 Hero Comeback 1.1.5**, an unofficial mod for the Windows 
 - **Dynamic startup conversion.** The plugin reads the local AOT2: Final Battle installation and save, converts the selected appearance in memory, and builds the equipment tables for that launch.
 - **Fixed the `No module named 'modloader_strings'` startup errors (1.1.2/1.1.3).** Hero Comeback reads `filemods.txt` itself instead of executing the Mod Loader UI module, and adds each `aot3mods/mods/<mod>` folder to its private Python search path so helper imports such as `modloader_strings` resolve.
 - **Conversion timeout, speed, cape clearance, and memory limits (1.1.4).** The startup wait is now 300 seconds (5 minutes); repeated texture conversions share a cache; the stock cape uses the larger M2621 arm colliders; and texture/vertex buffers are bounded before expansion/allocation.
-- **Body height override and compressed textures (1.1.5).** `[BodyOverride] Height=0.9` changes only the imported body height without editing the AOT2 save. Opaque color-adjusted textures and reflectance maps are re-encoded to BC1, shrinking the tested converted payload by about 13%.
+- **Body slider overrides and compressed textures (1.1.5).** `[BodyOverride]` supports `width`, `chest`, `arm`, `height`, and `leg` and changes only the imported body without editing the AOT2 save. Width/chest/arm/leg accept 0.5–2.0; height accepts 0.5–1.2. The runtime log prints the applied body values and overrides. Opaque color-adjusted textures and reflectance maps are re-encoded to BC1, shrinking the tested converted payload by about 13%.
 - **Equipment transfer restored.** Blades, scabbards, and omni-directional mobility gear equipped in AOT2 are imported. AOT3 supplies the equipment behavior and animations.
 - **Outfit Framework compatible.** Tested with Outfit Framework 0.5.0 (Framework B for the 1.1.5 verification; Framework A for 1.1.0). The plugin follows the active Framework provider and merges the equipment tables with it.
 - **No game files edited.** Temporary equipment-table archives are written under `%LOCALAPPDATA%\AOT2HeroComeback\RuntimeCache` and served only to AOT3. Appearance resources are served from memory.
-- **Settings.** `[Equipment] ImportEquipment=1` is the default; set it to `0` for appearance-only import. `[Appearance] HideCapeAtHeadquarters`, `[AOT2] Slot`, and `[BodyOverride] Height` are also available.
+- **Settings.** `[Equipment] ImportEquipment=1` is the default; set it to `0` for appearance-only import. `[Appearance] HideCapeAtHeadquarters`, `[AOT2] Slot`, and the `[BodyOverride]` sliders are also available.
 - **Tested with two appearances.** Verified in the field with AOT2 slot 0 and with a synthetic different-appearance save derived from slot 1. Both retained the equipped Blazing gear set.
 
 This repository contains **source code and documentation only**. The installable release package — runtime DLLs, the bundled Python runtime, and the user documents — is distributed separately (Nexus Mods). No game assets or save data are included.
@@ -43,7 +43,7 @@ See [release/1.1.5/KNOWN-ISSUES.md](release/1.1.5/KNOWN-ISSUES.md) before instal
 | `qa/make_repro_variant.py` | Local reproducibility helper that creates a synthetic different-appearance AOT2 save. |
 | `qa/test_filemod_order.py` | Regression tests for `filemods.txt` parsing and the Mod Loader UI dependency fix. |
 | `qa/test_performance.py` | Tests for the bounded texture decoder and shared texture cache added in 1.1.4. |
-| `qa/test_body_override.py` | Tests for the optional `[BodyOverride] Height` setting added in 1.1.5. |
+| `qa/test_body_override.py` | Tests for the optional `[BodyOverride]` sliders and runtime body log added in 1.1.5. |
 
 ## Building
 
@@ -97,7 +97,7 @@ The source code in this repository is licensed under the [MIT License](LICENSE).
 Windows版 Steam『進撃の巨人３』向けの非公式MOD、**AOT2 Hero Comeback 1.1.5** のソースコードです。起動時に『進撃の巨人２ -Final Battle-』の主人公の容姿と装備（ブレード・鞘・立体機動装置）を読み取り、AOT3の前作連動分隊員「彼」へ反映します。
 
 - 動的な起動時変換。容姿はメモリ上、装備は起動ごとの一時アーカイブから渡します。ゲーム本体のファイルとセーブは変更しません。
-- 1.1.2で `No module named 'modloader_strings'` の起動エラーを修正。Mod Loader UIのfilemodsプランナーを実行せず、`filemods.txt` を自分で読み取ります。1.1.3ではさらに `aot3mods\mods` の各フォルダーをプライベートPythonの検索パスへ追加しました。1.1.4では起動待機を300秒（5分）に延長し、テクスチャ変換キャッシュ、標準マントのコライダー拡大、メモリ上限を追加しました。1.1.5では `[BodyOverride] Height` とBC1再エンコードによる変換テクスチャ縮小を追加しました。
+- 1.1.2で `No module named 'modloader_strings'` の起動エラーを修正。Mod Loader UIのfilemodsプランナーを実行せず、`filemods.txt` を自分で読み取ります。1.1.3ではさらに `aot3mods\mods` の各フォルダーをプライベートPythonの検索パスへ追加しました。1.1.4では起動待機を300秒（5分）に延長し、テクスチャ変換キャッシュ、標準マントのコライダー拡大、メモリ上限を追加しました。1.1.5では `[BodyOverride]` の体型スライダー、体型ログ、BC1再エンコードによる変換テクスチャ縮小を追加しました。
 - Outfit Framework 0.5.0との併用に対応。有効な提供元を1つだけ使用してください。
 - 導入・更新・既知の問題: [INSTALL.md](release/1.1.5/INSTALL.md) / [UPGRADE.md](release/1.1.5/UPGRADE.md) / [KNOWN-ISSUES.md](release/1.1.5/KNOWN-ISSUES.md)
 - 検証内容: [VALIDATION.md](release/1.1.5/VALIDATION.md)

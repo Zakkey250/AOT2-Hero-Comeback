@@ -48,8 +48,7 @@ repository root with:
 py -3 -B -m unittest discover -s qa -p "test_*.py"
 ```
 
-`test_body_override.py` covers the optional 1.1.5 `[BodyOverride] Height`
-setting: blank means "use the AOT2 height slider", numeric values such as
-0.9 and 1.0 are accepted, and non-numeric, out-of-range, NaN and infinite
-values are rejected. The setting only changes the in-memory selected slider;
-it never edits the AOT2 save.
+`test_body_override.py` covers the optional 1.1.5 `[BodyOverride]` sliders
+(`width`, `chest`, `arm`, `height`, `leg`), the blank/missing behavior,
+ranges, the Height <= 1.2 cap, and the appended runtime body log. The setting
+only changes the in-memory selected sliders; it never edits the AOT2 save.
