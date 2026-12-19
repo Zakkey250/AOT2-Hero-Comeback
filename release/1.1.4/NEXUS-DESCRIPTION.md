@@ -20,7 +20,7 @@ Bring your AOT2: Final Battle hero's appearance and equipped blades, scabbards, 
 - **Appearance at startup.** The plugin reads your local AOT2: Final Battle installation and save, converts the chosen appearance, and serves it to AOT3 from memory. Save any changes in AOT2 and relaunch AOT3 to see them.
 - **Equipment at startup.** It reads the blade, scabbards, and omni-directional mobility gear equipped on the AOT2 protagonist and builds the equipment tables for the current launch. Temporary archive copies are written under `%LOCALAPPDATA%\AOT2HeroComeback\RuntimeCache` and served only to AOT3; the game's installed files and save files are not edited.
 - **Startup compatibility fixes.** 1.1.4 reads `filemods.txt` itself instead of executing the Mod Loader UI planner, and adds each `aot3mods\mods\<mod>` folder to its private Python's module search path. Helper modules such as `modloader_strings` can therefore be imported.
-- **Conversion timeout, speed, and cape clearance (1.1.4).** Equipment conversion now allows up to 180 seconds before fallback and shares repeated texture conversions in a cache (about 19 to 9 seconds for the tested Perfected-set conversion). The stock cape uses the larger M2621 arm colliders against the imported body. Texture sizes and vertex buffers are bounded before expansion/allocation.
+- **Conversion timeout, speed, and cape clearance (1.1.4).** Equipment conversion now allows up to 300 seconds before fallback and shares repeated texture conversions in a cache (about 19 to 9 seconds for the tested Perfected-set conversion). The stock cape uses the larger M2621 arm colliders against the imported body. Texture sizes and vertex buffers are bounded before expansion/allocation.
 - **Outfit Framework.** Tested with Outfit Framework 0.5.0. The 1.1.4 verification used the Framework B provider; the 1.1.0 release was verified with Framework A. The plugin follows whichever provider is active and merges the equipment-table rows with it. Enable only one Framework provider at a time. If the Framework rebuilds its packs, follow its restart message. [Outfit Framework](https://www.nexusmods.com/attackontitan3/mods/80)
 - **Tested with two appearances.** Verified in the field with AOT2 slot 0 and with a synthetic different-appearance save derived from slot 1. Both retained the equipped Blazing gear set.
 - **Settings.** `[Equipment] ImportEquipment=1` is the default. Set it to `0` to keep AOT3's battle equipment and import appearance only. `[Appearance] HideCapeAtHeadquarters` controls the cape at Corps Headquarters. `[AOT2] Slot` chooses the AOT2 slot.
@@ -28,7 +28,7 @@ Bring your AOT2: Final Battle hero's appearance and equipped blades, scabbards, 
 
 ### What's changed from 1.1.0 to 1.1.4
 
-- 1.1.2 fixed the `No module named 'modloader_strings'` error from the Mod Loader UI planner by reading `filemods.txt` locally. 1.1.3 added the `aot3mods\mods\<mod>` folders to the private Python search path. 1.1.4 adds the shared texture cache, the 180-second startup wait, stock-cape collision clearance, and the Daybreak memory limits.
+- 1.1.2 fixed the `No module named 'modloader_strings'` error from the Mod Loader UI planner by reading `filemods.txt` locally. 1.1.3 added the `aot3mods\mods\<mod>` folders to the private Python search path. 1.1.4 adds the shared texture cache, the 300-second startup wait, stock-cape collision clearance, and the Daybreak memory limits.
 - The blade, scabbard, and mobility-gear transfer from 1.0.0 is restored in the dynamic startup model.
 - The equipment tables are merged with the active Outfit Framework tables instead of replacing them, and are served from a per-launch temporary cache.
 - A late file-import hook keeps the appearance and equipment resources in front of Outfit Framework's index hook, so both mods work together.
@@ -54,7 +54,7 @@ Windows Steam versions of AOT2: Final Battle and AOT3, a Final Battle save, and 
 - **起動時の容姿変換。** 手元のAOT2 -Final Battle-とセーブから容姿を読み取り、メモリ上で変換してAOT3に渡します。AOT2で容姿を変更したら、セーブしてAOT3を再起動すると反映されます。
 - **起動時の装備変換。** AOT2主人公が装備しているブレード・鞘・立体機動装置を読み取り、その起動用の装備テーブルを生成します。`%LOCALAPPDATA%\AOT2HeroComeback\RuntimeCache` に一時アーカイブを作成し、その起動のAOT3にだけ渡します。ゲーム本体のファイルとセーブは変更しません。
 - **起動時の互換性修正。** 1.1.4はMod Loader UIのfilemodsプランナーを実行せず、`filemods.txt` を自分で読み取ります。さらに `aot3mods\mods\<mod>` の各フォルダーをプライベートPythonのモジュール検索パスへ追加し、`modloader_strings` などのヘルパーをインポートできるようにします。
-- **変換タイムアウト・速度・マントのクリアランス（1.1.4）。** 装備変換はフォールバックまで最大180秒待ちます。繰り返しのテクスチャ変換はキャッシュを共有します（検証したPerfectedセットの変換で約19秒→約9秒）。AOT3標準マントはインポートした身体向けにM2621相当の大きい腕コライダーを使用します。テクスチャサイズと頂点バッファは展開・確保の前に制限されます。
+- **変換タイムアウト・速度・マントのクリアランス（1.1.4）。** 装備変換はフォールバックまで最大300秒待ちます。繰り返しのテクスチャ変換はキャッシュを共有します（検証したPerfectedセットの変換で約19秒→約9秒）。AOT3標準マントはインポートした身体向けにM2621相当の大きい腕コライダーを使用します。テクスチャサイズと頂点バッファは展開・確保の前に制限されます。
 - **Outfit Framework。** 0.5.0で動作を確認しました。1.1.4の検証ではFramework B、1.1.0ではFramework Aを使用しました。プラグインは有効な提供元を読み取り、そのテーブルと装備テーブルを統合します。提供元は1つだけ有効にしてください。Frameworkがパックを再生成したときは、表示される再起動メッセージに従ってください。 [Outfit Framework](https://www.nexusmods.com/attackontitan3/mods/80)
 - **2種類の容姿で検証。** AOT2スロット0と、スロット1から作った別容姿の合成セーブの両方で、フィールドに装備のブレイジング一式が表示されることを確認しました。
 - **設定。** `[Equipment] ImportEquipment=1` が既定です。`0` にするとAOT3側の戦闘装備のまま、容姿のみを引き継ぎます。`[Appearance] HideCapeAtHeadquarters` で兵団基地のマント表示を、`[AOT2] Slot` で使用するAOT2のスロットを指定できます。
@@ -62,7 +62,7 @@ Windows Steam versions of AOT2: Final Battle and AOT3, a Final Battle save, and 
 
 ### 1.1.0から1.1.4への変更点
 
-- 1.1.2はMod Loader UIのfilemodsプランナーへの依存を取り除き、`filemods.txt` を自前で読み取るよう修正しました。1.1.3は `aot3mods\mods\<mod>` の各フォルダーをプライベートPythonの検索パスへ追加しました。1.1.4は共有テクスチャキャッシュ、180秒の起動待機、標準マントのコライダー拡大、Daybreakのメモリ上限を追加しました。
+- 1.1.2はMod Loader UIのfilemodsプランナーへの依存を取り除き、`filemods.txt` を自前で読み取るよう修正しました。1.1.3は `aot3mods\mods\<mod>` の各フォルダーをプライベートPythonの検索パスへ追加しました。1.1.4は共有テクスチャキャッシュ、300秒の起動待機、標準マントのコライダー拡大、Daybreakのメモリ上限を追加しました。
 - 1.0.0にあったブレード・鞘・立体機動装置の引き継ぎを、起動時変換方式の中で復活させました。
 - 装備テーブルはOutfit Frameworkのテーブルを置き換えるのではなく統合し、起動ごとの一時キャッシュから渡します。
 - ファイル読み込みのフックをOutfit Frameworkの索引フックより後に設置し、容姿と装備のリソースを両方とも読み込めるようにしました。

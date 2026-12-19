@@ -8,7 +8,7 @@ Source code for **AOT2 Hero Comeback 1.1.4**, an unofficial mod for the Windows 
 
 - **Dynamic startup conversion.** The plugin reads the local AOT2: Final Battle installation and save, converts the selected appearance in memory, and builds the equipment tables for that launch.
 - **Fixed the `No module named 'modloader_strings'` startup errors (1.1.2/1.1.3).** Hero Comeback reads `filemods.txt` itself instead of executing the Mod Loader UI module, and adds each `aot3mods/mods/<mod>` folder to its private Python search path so helper imports such as `modloader_strings` resolve.
-- **Conversion timeout, speed, cape clearance, and memory limits (1.1.4).** The startup wait is now 180 seconds; repeated texture conversions share a cache; the stock cape uses the larger M2621 arm colliders; and texture/vertex buffers are bounded before expansion/allocation.
+- **Conversion timeout, speed, cape clearance, and memory limits (1.1.4).** The startup wait is now 300 seconds (5 minutes); repeated texture conversions share a cache; the stock cape uses the larger M2621 arm colliders; and texture/vertex buffers are bounded before expansion/allocation.
 - **Equipment transfer restored.** Blades, scabbards, and omni-directional mobility gear equipped in AOT2 are imported. AOT3 supplies the equipment behavior and animations.
 - **Outfit Framework compatible.** Tested with Outfit Framework 0.5.0 (Framework B for the 1.1.4 verification; Framework A for 1.1.0). The plugin follows the active Framework provider and merges the equipment tables with it.
 - **No game files edited.** Temporary equipment-table archives are written under `%LOCALAPPDATA%\AOT2HeroComeback\RuntimeCache` and served only to AOT3. Appearance resources are served from memory.
@@ -69,7 +69,7 @@ The result is under `stage\plugins\`: `zzHeroComebackRuntime.dll`, `HeroComeback
 - **The Mod Loader does not call `AOT3Plugin_EarlyLoad`.** It only uses the export to classify the plugin. `DllMain` calls it directly.
 - **Do not execute the Mod Loader UI's `mlui_filemods.py`.** 1.1.2+ reads `filemods.txt` locally. 1.1.3+ also calls `_add_mod_paths(game)` at the start of `prepare_for_game` so modules executed from `aot3mods/mods` can import sibling helpers such as `modloader_strings`. Keep both when changing startup code.
 - **Patch only the winning archive for each equipment table.** Stock `data0` is not patched for tables overridden by the active Outfit Framework provider. The merged tables are served from temporary archive copies; appearance stays in memory. Do not reintroduce the earlier in-memory pseudo-file archives for full archives (the game stalls).
-- **Do not treat the temporary cache or startup wait as a hang.** Conversion takes about 10–30 seconds on the tested machine and the wait now allows up to 180 seconds. Temporary archives are removed at a later launch.
+- **Do not treat the temporary cache or startup wait as a hang.** Conversion takes about 10–30 seconds on the tested machine and the wait now allows up to 300 seconds (5 minutes). Temporary archives are removed at a later launch.
 - **Do not disable the Outfit Framework plugin to test Hero Comeback.** Its builder will switch its file mod off and may rebuild the framework providers. The supported configuration is Hero Comeback 1.1.4 plus Outfit Framework enabled.
 - **Never commit or publish game files, extracted data, saves, logs, or the local QA dumps.** Keep test saves in a separate `SAVEDATA` directory and point `[AOT2] SaveDirectory` at it for tests.
 
@@ -95,7 +95,7 @@ The source code in this repository is licensed under the [MIT License](LICENSE).
 Windows版 Steam『進撃の巨人３』向けの非公式MOD、**AOT2 Hero Comeback 1.1.4** のソースコードです。起動時に『進撃の巨人２ -Final Battle-』の主人公の容姿と装備（ブレード・鞘・立体機動装置）を読み取り、AOT3の前作連動分隊員「彼」へ反映します。
 
 - 動的な起動時変換。容姿はメモリ上、装備は起動ごとの一時アーカイブから渡します。ゲーム本体のファイルとセーブは変更しません。
-- 1.1.2で `No module named 'modloader_strings'` の起動エラーを修正。Mod Loader UIのfilemodsプランナーを実行せず、`filemods.txt` を自分で読み取ります。1.1.3ではさらに `aot3mods\mods` の各フォルダーをプライベートPythonの検索パスへ追加しました。1.1.4では起動待機を180秒に延長し、テクスチャ変換キャッシュ、標準マントのコライダー拡大、メモリ上限を追加しました。
+- 1.1.2で `No module named 'modloader_strings'` の起動エラーを修正。Mod Loader UIのfilemodsプランナーを実行せず、`filemods.txt` を自分で読み取ります。1.1.3ではさらに `aot3mods\mods` の各フォルダーをプライベートPythonの検索パスへ追加しました。1.1.4では起動待機を300秒（5分）に延長し、テクスチャ変換キャッシュ、標準マントのコライダー拡大、メモリ上限を追加しました。
 - Outfit Framework 0.5.0との併用に対応。有効な提供元を1つだけ使用してください。
 - 導入・更新・既知の問題: [INSTALL.md](release/1.1.4/INSTALL.md) / [UPGRADE.md](release/1.1.4/UPGRADE.md) / [KNOWN-ISSUES.md](release/1.1.4/KNOWN-ISSUES.md)
 - 検証内容: [VALIDATION.md](release/1.1.4/VALIDATION.md)

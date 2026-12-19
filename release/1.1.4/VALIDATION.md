@@ -6,10 +6,12 @@ Reports addressed:
 
 - With equipment conversion enabled and the Perfected ultimate set, startup logged `Conversion timed out; using the original resource provider for this run`; setting `ImportEquipment=0` worked.
 - With the cape shown and the default outfit, the cape clipped through the body, including during missions.
+- Follow-up from the cape reporter: lowering the AOT2 height slider reduced the clipping. This points to the stock cape/cloth cage not following the imported body's height.
+- Follow-up timeout report: on a low-end system (AOT2 on an HDD) conversion needed a little over one minute, and the reporter raised the DLL wait to 300,000 ms successfully. The reporter's `index from Attack on Titan 3` log line is the stock-provider path (no active Outfit Framework provider), not an error.
 
 Changes:
 
-- `runtime_appearance.cpp`: `StartupWaitMs` increased from 60,000 to 180,000 ms. The timeout log text is unchanged.
+- `runtime_appearance.cpp`: `StartupWaitMs` increased from 60,000 to 300,000 ms (5 minutes). The timeout log text is unchanged. An earlier 1.1.4 build used 180,000 ms; after the low-end follow-up the final 1.1.4 build uses 300,000 ms.
 - Shared texture cache: `prepare_runtime_payload` passes one cache into both `prepare_appearance` and `equipment_converter`. `convert_texture` and `equipment_reflectance` key it by the compressed AOT2 texture payload and adjustment settings. A repeat returns the first converted bytes.
 - Cape clearance: when cloth simulation is enabled, the stock-AOT3-cape path now also changes the cloth cage's arm colliders using `native_cloth_points(..., cape_clearance=True)` / `_enlarge_cape_arm_colliders`.
 - Daybreak memory findings: `_levels()` rejects textures wider/taller than 4096 or with more than 64 MiB of decoded pixels before expansion; `flower_conversion.donor_vertices()` validates the count/stride/source bounds and allocates once; `soldier_with_parts()` checks the 65536-vertex and index-range limits before generating vertices; `equipment_blade._tangents()` validates an ndarray view and copies only when NaN repair is needed.
@@ -34,9 +36,10 @@ Tests and measurements:
 ```
 
 - The conversion completed about 12 seconds after starting; there was no timeout fallback message in this run.
+- The log above was captured with the initial 1.1.4 build (180,000 ms). After the follow-up, the final build was rebuilt with 300,000 ms and smoke-launched with the normal INI: PID `51672` started at `23:54:01`, reported `Dynamic appearance and equipment provider ready` and the Blazing gear at `23:54:13` (12 seconds), and opened the converted appearance from RAM at `23:54:19`. The game was then closed before loading a save; the AOT3 save files matched the pre-test backup.
 - After selecting Continue and the load prompt, the game reached a forest mission screen. The returning AOT2 squad member was not visible in the captured view, so this run does not confirm the cape visually.
-- The exact cape clipping from the report has not been reproduced in this startup check; the collider enlargement is a mitigation that needs confirmation with the affected outfit.
-- Runtime DLLs were rebuilt: `zzHeroComebackRuntime.dll` SHA-256 `D4A2FF07A5F91E90D9503AB0D0ED46D649EFE6574FBCC6AD0CB72B514E22ED18`; `HeroConverter.dll` `D2D97001BFDA4BBEFD79CEEA763F18E19AB7C424F85DAF8BE1FF23F4D347CCE9`. `runtime_session.py` is unchanged from 1.1.3.
+- The exact cape clipping from the report has not been reproduced in this startup check; the 1.1.4 arm-collider enlargement is a mitigation that needs confirmation with the affected outfit. The reported height dependence is not yet implemented as an automatic height-aware cape fit.
+- Final runtime DLLs: `zzHeroComebackRuntime.dll` SHA-256 `F3D545DBBDA3F6F9C8ADD78DC3A517B64C67EF0F58B0CA3592D9C65673F26837`; `HeroConverter.dll` `A26122BC07ED2E7CB2276AD4D364691387603EBD509624267523937E939B02DB`. `runtime_session.py` is unchanged from 1.1.3.
 
 ---
 
