@@ -5,6 +5,7 @@ Run from the repository root with:
 """
 
 from pathlib import Path
+import importlib
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from runtime_session import (  # noqa: E402
+    _add_mod_paths,
     _parse_filemod_order,
     _resolve_filemod_order,
     active_framework,
@@ -110,6 +112,38 @@ class ActiveFrameworkRegressionTests(unittest.TestCase):
             (other / "asset/fdata/release/root.rdb").write_bytes(b"conflict")
             with self.assertRaisesRegex(ValueError, "unsupported resource index"):
                 active_framework(root)
+
+
+class ModPathTests(unittest.TestCase):
+    def test_mod_folders_are_added_to_sys_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "game"
+            modloader = root / "aot3mods/mods/aot3-modloader"
+            modloader.mkdir(parents=True)
+            (root / "aot3mods/mods/outfit-framework").mkdir(parents=True)
+            (modloader / "modloader_strings.py").write_text("HELPER_VALUE = 42\n", encoding="utf-8")
+
+            old_path = list(sys.path)
+            old_module = sys.modules.pop("modloader_strings", None)
+            try:
+                _add_mod_paths(root)
+                self.assertIn(str(modloader), sys.path)
+                module = importlib.import_module("modloader_strings")
+                self.assertEqual(module.HELPER_VALUE, 42)
+            finally:
+                sys.path[:] = old_path
+                sys.modules.pop("modloader_strings", None)
+                if old_module is not None:
+                    sys.modules["modloader_strings"] = old_module
+
+    def test_missing_mods_folder_is_ignored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            old_path = list(sys.path)
+            try:
+                _add_mod_paths(Path(temp) / "game")
+                self.assertEqual(sys.path, old_path)
+            finally:
+                sys.path[:] = old_path
 
 
 if __name__ == "__main__":

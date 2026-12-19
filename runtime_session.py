@@ -8,6 +8,7 @@ from pathlib import Path, PureWindowsPath
 import runpy
 import shutil
 import struct
+import sys
 import zlib
 
 from appearance_model import hide_stock_cape
@@ -331,9 +332,25 @@ def stream_bytes(aot2, aot3, selected, *, hide_cape_at_hq=False, save_dir=None, 
     return bytes(rdb), rdx, bytes(container), equipment_archive, bytes(hq_models), report
 
 
+def _add_mod_paths(game):
+    """Make sibling helper modules importable from the Mod Loader's mod folders.
+
+    Some Mod Loader / Game State / Outfit Framework files import helper modules
+    that sit in their own aot3mods/mods/<mod> directory. Our embedded Python's
+    sys.path contains only the private runtime folders, so add the mod folders
+    before any of those modules are executed.
+    """
+    mods_root = game / "aot3mods/mods"
+    if mods_root.is_dir():
+        for sub in sorted(mods_root.iterdir()):
+            if sub.is_dir() and str(sub) not in sys.path:
+                sys.path.append(str(sub))
+
+
 def prepare_for_game(game_path):
     """Called once by the in-process DLL without a shell or temporary files."""
     game = Path(game_path)
+    _add_mod_paths(game)
     options = configparser.ConfigParser(interpolation=None)
     options.read(game / "plugins/HeroComebackRuntime.ini", encoding="utf-8-sig")
     folder = options.get("AOT2", "GameDirectory", fallback="").strip()

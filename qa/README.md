@@ -33,3 +33,8 @@ that helper. Run from the repository root:
 ```powershell
 py -3 -B -m unittest qa.test_filemod_order
 ```
+
+The same test file covers `_add_mod_paths` (1.1.3), which adds every
+`aot3mods/mods/<mod>` folder to the private Python's module search path so
+helper imports such as `modloader_strings` resolve when Mod Loader, Game
+State, or Outfit Framework files are executed.
