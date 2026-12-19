@@ -1,0 +1,25 @@
+# QA helpers
+
+`make_repro_variant.py` creates a synthetic AOT2: Final Battle save with a
+different appearance for reproducibility testing. It reads the real slot 1
+save without modifying it and writes a slot 0 copy to the directory passed as
+`--output-dir`.
+
+```powershell
+py -3 -B qa\make_repro_variant.py --output-dir <test SAVEDATA directory>
+```
+
+It changes only two palette selections in the decoded appearance record
+(hair palette 18 -> 22, inner clothing palette 35 -> 7), recalculates the
+checksum, and re-encrypts the body. It verifies the result with the project's
+own `profile()` and `equipment()` readers.
+
+To use the fixture, temporarily set `[AOT2] Slot=0` and
+`SaveDirectory=<test SAVEDATA>` in `plugins\HeroComebackRuntime.ini`, launch
+AOT3, and restore the INI after the test. The runtime log should report
+`121 resources` instead of the normal slot 0 `129 resources`. See
+`release/1.1.1/VALIDATION.md` for the recorded test.
+
+Do not point `--output-dir` at the real AOT2 save directory. The test must not
+change the user's saves. Do not commit fixture saves, logs, or game data to
+the repository.

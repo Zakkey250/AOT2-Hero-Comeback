@@ -1,0 +1,39 @@
+# Build and release outputs
+/dist/
+/stage/
+/objects/
+*.zip
+*.7z
+*.pdb
+*.obj
+*.exp
+*.lib
+*.ilk
+*.dll
+
+# Python
+__pycache__/
+*.py[cod]
+/.venv/
+/venv/
+
+# Local QA data and game-derived files (the reproducibility helper is tracked)
+qa/*
+!qa/README.md
+!qa/make_repro_variant.py
+qa-tables/
+*.arc
+*.fdata
+*.rdb
+*.rdx
+
+# Local logs and temporary files
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+
+# Internal working notes / local handoff, not part of the public source
+CODEX-HANDOVER.md
+調査結果.md
+OutfitFramework-検証.md
