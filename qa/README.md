@@ -38,3 +38,12 @@ The same test file covers `_add_mod_paths` (1.1.3), which adds every
 `aot3mods/mods/<mod>` folder to the private Python's module search path so
 helper imports such as `modloader_strings` resolve when Mod Loader, Game
 State, or Outfit Framework files are executed.
+
+`test_performance.py` covers the 1.1.4 Daybreak changes: the bounded texture
+dimension/decoded-size checks, and reuse of a cached texture conversion for
+the same payload and adjustment settings. Run all unit tests from the
+repository root with:
+
+```powershell
+py -3 -B -m unittest discover -s qa -p "test_*.py"
+```

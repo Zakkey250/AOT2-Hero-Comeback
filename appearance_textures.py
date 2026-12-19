@@ -6,6 +6,7 @@ The caller chooses the material binding. Matching a block format does not
 guarantee matching shader semantics for a normal map or a recoloring mask.
 """
 
+import hashlib
 import struct
 import zlib
 
@@ -22,6 +23,8 @@ _BGRA8 = 0x01
 _WINDOW = 65536
 _TABLE = 56
 _PAD = 0xBAADBAAD
+_MAX_SIDE = 4096
+_MAX_DECODED_BYTES = 64 * 1024 * 1024
 
 # AOT2_JP build 4403644, C8F89C..C8FEEF fills the runtime float4 vector.
 # C8EA2B..C8EA36 subsequently copies slot 0 to offset 0xB0 (slot 11).
@@ -185,6 +188,10 @@ def _levels(header):
     mips = flags >> 4
     if flags & 15 or not 1 <= mips <= max(width, height).bit_length():
         raise ValueError("Expected one 2D image with a valid mip count")
+    if width > _MAX_SIDE or height > _MAX_SIDE:
+        raise ValueError("Texture dimensions exceed the supported limit")
+    if sum(max(1, width >> i) * max(1, height >> i) * 4 for i in range(mips)) > _MAX_DECODED_BYTES:
+        raise ValueError("Decoded texture exceeds the supported memory limit")
     if (fmt != _BGRA8 and fmt not in _BLOCK_BYTES) or header[19] not in (0, 1):
         raise ValueError(f"Unsupported G1T block format or color space {fmt:#x}")
     if fmt in (0x5C, 0x5D) and header[19]:
@@ -260,7 +267,17 @@ def _windows(levels):
         pos += pitch * rows
 
 
-def convert_texture(db, source: bytes, info: dict, *, adjustments=None, normal=False) -> bytes:
+def _cache_key(source, info, adjustments, normal):
+    offset, size = info.get("offset", info.get("bc1_start")), info.get("size")
+    if not isinstance(offset, int) or not isinstance(size, int) or size < 0:
+        return None
+    payload = memoryview(source)[offset:offset + size]
+    hsv = tuple(adjustments) if adjustments is not None else None
+    return (hashlib.sha1(payload).digest(), hsv, bool(normal))
+
+
+def convert_texture(db, source: bytes, info: dict, *, adjustments=None, normal=False,
+                    cache=None) -> bytes:
     """Transfer a texture, optionally baking the selected draw's wtHSVAdj.
 
     Without an adjustment all source blocks are bit-identical. Adjusted
@@ -269,6 +286,13 @@ def convert_texture(db, source: bytes, info: dict, *, adjustments=None, normal=F
     (usage, subtype) = (3, 0) only. The eye's (3, 8) already stores RGB
     normals with height in alpha, as sampled by DX11 fragment shader [28].
     """
+    key = None
+    if cache is not None:
+        cached_key = _cache_key(source, info, adjustments, normal)
+        if cached_key is not None:
+            key = ("convert",) + cached_key
+            if key in cache:
+                return cache[key]
     header, image, levels = _source(source, info)
     if normal and adjustments is not None:
         raise ValueError("Do not apply a color adjustment to a normal map")
@@ -276,13 +300,23 @@ def convert_texture(db, source: bytes, info: dict, *, adjustments=None, normal=F
     if normal or hsv != (0, 0, 1):
         image = _expand(header, image, levels, hsv, normal)
         header = header[:1] + bytes([_BGRA8]) + header[2:]
-    return _pack_texture(db, header, image)
+    result = _pack_texture(db, header, image)
+    if key is not None:
+        cache[key] = result
+    return result
 
 
-def equipment_reflectance(db, source, albedo):
+def equipment_reflectance(db, source, albedo, cache=None):
     """Give the AOT3 metal shader tinted reflectance in the AOT2 albedo UVs."""
     import numpy as np
 
+    key = None
+    if cache is not None:
+        cached_key = _cache_key(source, albedo, None, False)
+        if cached_key is not None:
+            key = ("reflect",) + cached_key
+            if key in cache:
+                return cache[key]
     header, image, levels = _source(source, albedo)
     pixels = np.frombuffer(_expand(header, image, levels, (0, 0, 1), False),
                            dtype=np.uint8).reshape(-1, 4).copy()
@@ -294,7 +328,10 @@ def equipment_reflectance(db, source, albedo):
     pixels[:, 3] = 255
     desc = bytearray(header)
     desc[1], desc[19] = _BGRA8, 0
-    return _pack_texture(db, desc, pixels.tobytes())
+    result = _pack_texture(db, desc, pixels.tobytes())
+    if key is not None:
+        cache[key] = result
+    return result
 
 
 def dye_stock_cape(db, swatch):

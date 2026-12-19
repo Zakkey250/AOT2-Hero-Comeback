@@ -45,7 +45,7 @@ struct Completion {
 };
 
 constexpr uint64_t MaximumData = 128ull * 1024 * 1024;
-constexpr DWORD StartupWaitMs = 60000;
+constexpr DWORD StartupWaitMs = 180000;
 enum class State { Preparing, Ready, PassThrough };
 
 std::wstring gamePath;

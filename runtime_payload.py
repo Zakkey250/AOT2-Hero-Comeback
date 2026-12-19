@@ -41,7 +41,9 @@ def prepare_runtime_payload(aot2: Path, assets, selected: dict, *, equipped=None
     if (equipped is None) != (equipment_tables is None):
         raise ValueError("Equipment conversion requires both the AOT2 loadout and decoded AOT3 tables")
 
-    appearance, textures, _ = prepare_appearance(aot2, assets, selected, simulate_cloth=True, stock_cape=True)
+    texture_cache = {}
+    appearance, textures, _ = prepare_appearance(aot2, assets, selected, simulate_cloth=True, stock_cape=True,
+                                                 texture_cache=texture_cache)
     resources = dict(appearance)
     clones = None
     rows = []
@@ -52,7 +54,7 @@ def prepare_runtime_payload(aot2: Path, assets, selected: dict, *, equipped=None
     prepared = False
     if equipped is not None:
         try:
-            convert = equipment_converter(aot2, assets, equipped)
+            convert = equipment_converter(aot2, assets, equipped, texture_cache=texture_cache)
             gear_resources, clones, editable = prepare_equipment_route(assets, equipment_tables, convert)
             resources.update(gear_resources)
             for index, table in editable.items():

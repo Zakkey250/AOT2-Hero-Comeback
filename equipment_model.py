@@ -91,7 +91,7 @@ def _equipment_draw(part, i, info, files, rows, rig, source_rig):
     return _transfer(part, i, files["model.bin"], mesh, rows)
 
 
-def assemble_equipment(db, stock, part, info, files, add_map):
+def assemble_equipment(db, stock, part, info, files, add_map, *, texture_cache=None):
     chunks = {chunk[:4]: chunk for chunk in split_model(stock)}
     geometry = chunks[b"GM1G"]
     parts = sections_of(geometry)
@@ -103,7 +103,8 @@ def assemble_equipment(db, stock, part, info, files, add_map):
         # The transferred grip and launcher include these surfaces.
         _hide_original_draws(ib, tuple(struct.iter_unpack("<14I", draws.payload)))
     else:
-        _replace_draws(db, chunks, part, info, files, add_map, mat, vertex, layout, palette, ib, draws)
+        _replace_draws(db, chunks, part, info, files, add_map, mat, vertex, layout, palette, ib, draws,
+                       texture_cache=texture_cache)
     payload = b"".join(p.pack() for p in parts.values())
     header = bytearray(chunks[b"GM1G"][:48])
     struct.pack_into("<I", header, 8, len(header) + len(payload))
@@ -112,7 +113,8 @@ def assemble_equipment(db, stock, part, info, files, add_map):
     return stock[:8] + struct.pack("<I", 24 + len(content)) + stock[12:24] + content
 
 
-def _replace_draws(db, chunks, part, info, files, add_map, mat, vertex, layout, palette, ib, draws):
+def _replace_draws(db, chunks, part, info, files, add_map, mat, vertex, layout, palette, ib, draws,
+                   *, texture_cache=None):
     target = world_poses(target_joints(chunks[b"SM1G"]))
     source_rig = world_poses(info["skeleton"]["joints"])
     bone_groups = _palette_groups(palette.payload)
@@ -145,9 +147,10 @@ def _replace_draws(db, chunks, part, info, files, add_map, mat, vertex, layout, 
                         slot, treatment = key
                         texture = info["textures"][slot]
                         if treatment == 2:
-                            raw = equipment_reflectance(db, files["textures.g1t"], texture)
+                            raw = equipment_reflectance(db, files["textures.g1t"], texture, cache=texture_cache)
                         else:
-                            raw = convert_texture(db, files["textures.g1t"], texture, normal=treatment == 1)
+                            raw = convert_texture(db, files["textures.g1t"], texture,
+                                                  normal=treatment == 1, cache=texture_cache)
                         maps[key] = add_map(f"{slot}_{treatment}", raw)
                     struct.pack_into("<H", new_mat, 16 + 12 * j, maps[key])
             materials[mat_key] = mat.count

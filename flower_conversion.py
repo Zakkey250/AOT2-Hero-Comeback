@@ -196,38 +196,42 @@ def donor_vertices(attributes, source, metadata, shift, uv_transform):
     if items[:2] != expected:
         raise ValueError(f"Unexpected head vertex layout: {items!r}")
     model = metadata["model"]
-    result = bytearray()
+    count = model["vertex_count"]
+    if not 0 < count <= 65536 or model["vertex_stride"] <= 0:
+        raise ValueError("Unexpected headwear vertex count or stride")
+    if model["vertex_start_in_g1m"] < 0 or model["vertex_start_in_g1m"] + count * model["vertex_stride"] > len(source):
+        raise ValueError("AOT2 headwear vertex buffer is out of bounds")
     stride = max(offset + {2: 12, 5: 4, 10: 4, 11: 8, 13: 4}[fmt] for _, offset, fmt, _, _, _ in items)
     if stride not in (48, 56):
         raise ValueError(f"Unexpected head vertex stride {stride}")
-    for i in range(model["vertex_count"]):
+    result = bytearray(stride * count)
+    for i in range(count):
         offset = model["vertex_start_in_g1m"] + i * model["vertex_stride"]
         point = struct.unpack_from("<3f", source, offset + model["position_f32x3"])
         normal = struct.unpack_from("<3f", source, offset + model["normal_f32x3"])
         uv = struct.unpack_from("<2f", source, offset + model["uv_f32x2"])
         tangent = struct.unpack_from("<4f", source, offset + model["tangent_f32x4"])
-        row = bytearray(stride)
+        base = i * stride
         for buffer, field, fmt, unused, semantic, layer in items:
             if buffer != 0 or unused != 0:
                 raise ValueError("Unexpected AOT3 split vertex attributes")
             if (semantic, layer, fmt) == (0, 0, 2):
-                struct.pack_into("<3f", row, field, *(value + delta for value, delta in zip(point, shift)))
+                struct.pack_into("<3f", result, base + field, *(value + delta for value, delta in zip(point, shift)))
             elif (semantic, layer, fmt) == (1, 0, 11):
-                struct.pack_into("<4e", row, field, 1, 0, 0, 0)
+                struct.pack_into("<4e", result, base + field, 1, 0, 0, 0)
             elif (semantic, layer, fmt) == (1, 1, 11) or (semantic, layer, fmt) == (2, 0, 5):
                 pass  # All vertices bind to slot zero of the stock single-head-joint palette.
             elif (semantic, layer, fmt) == (3, 0, 11):
-                struct.pack_into("<4e", row, field, *normal, 0)
+                struct.pack_into("<4e", result, base + field, *normal, 0)
             elif (semantic, layer, fmt) == (5, 0, 10):
                 scale, u, v = uv_transform
-                struct.pack_into("<2e", row, field, uv[0] * scale + u, uv[1] * scale + v)
+                struct.pack_into("<2e", result, base + field, uv[0] * scale + u, uv[1] * scale + v)
             elif (semantic, layer, fmt) == (6, 0, 11):
-                struct.pack_into("<4e", row, field, *tangent)
+                struct.pack_into("<4e", result, base + field, *tangent)
             elif (semantic, layer, fmt) == (10, 0, 13):
-                row[field:field + 4] = source[offset + model["color_bytes"]:offset + model["color_bytes"] + 4]
+                result[base + field:base + field + 4] = source[offset + model["color_bytes"]:offset + model["color_bytes"] + 4]
             else:
                 raise ValueError(f"Unsupported head attribute {(semantic, layer, fmt)}")
-        result.extend(row)
     return stride, result
 
 
@@ -286,19 +290,22 @@ def soldier_with_parts(stock, pieces, head_index, texture_index):
     for source, meta, shift, uv_transform in pieces:
         if len(shift) != 3 or not all(map(math.isfinite, shift)):
             raise ValueError("Invalid headwear position adjustment")
-        stride, vertices = donor_vertices(donor_attr, source, meta, shift, uv_transform)
         model = meta["model"]
+        count = model["vertex_count"]
+        if not 0 < count <= 65536 or vertex_count + count > 65536:
+            raise ValueError("AOT2 source indices exceed the vertex range")
         index_start = model["index_start_in_g1m"]
         index_count = model["index_count"]
-        source_indices = source[index_start:index_start + 2 * index_count]
-        if not index_count or index_count % 3 or len(source_indices) != 2 * index_count:
+        if not index_count or index_count % 3 or index_start < 0 or index_start + 2 * index_count > len(source):
             raise ValueError("Invalid AOT2 source index buffer")
+        source_indices = source[index_start:index_start + 2 * index_count]
         local = [i for (i,) in struct.iter_unpack("<H", source_indices)]
-        if max(local) >= model["vertex_count"] or vertex_count + model["vertex_count"] > 65536:
+        if max(local) >= count:
             raise ValueError("AOT2 source indices exceed the vertex range")
+        stride, vertices = donor_vertices(donor_attr, source, meta, shift, uv_transform)
         indices.extend(vertex_count + i for i in local)
         converted.extend(vertices)
-        vertex_count += model["vertex_count"]
+        vertex_count += count
         moved = (value + shift[i % 3] for i, value in enumerate(model["bounds"]))
         bounds = tuple(min(x, y) if i < 3 else max(x, y) for i, (x, y) in enumerate(zip(bounds, moved)))
     if not indices:

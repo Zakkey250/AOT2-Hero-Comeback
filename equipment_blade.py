@@ -24,11 +24,14 @@ def _tangents(data, mesh):
         raise ValueError("Unsupported blade tangent format")
     rows = np.ndarray((mesh["vertex_count"], 4), dtype="<f4", buffer=data,
                       offset=mesh["vertex_start_in_bin"] + offset,
-                      strides=(mesh["vertex_stride"], 4)).copy()
+                      strides=(mesh["vertex_stride"], 4))
     # Some +X grips include UV-degenerate triangles with NaN tangents.
     # Recover the direction from an identical seam vertex or, for model
     # 322, the adjacent corner with the same UV and matching normal.
     valid = np.isfinite(rows).all(axis=1)
+    if valid.all():
+        return rows.copy()
+    rows = rows.copy()
     if not valid.all():
         match = np.column_stack([vector_stream(data, mesh, key, width)
                                  for key, width in ((0, 3), (3, 3), (5, 2))])

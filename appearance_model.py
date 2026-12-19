@@ -303,12 +303,13 @@ def assemble_model(stock, model_key, appearance, slot_numbers, *, simulate_cloth
     lod_number = tuple(SOLDIER_MODELS).index(model_key)
     native = None
     if simulate_cloth and lod_number <= 1:
-        if stock_cape:
-            native = native_cloth_points(chunks[b"ONUN"])
-        else:
-            cage = bytearray(chunks[b"ONUN"])
-            native = native_cloth_points(cage, cape_clearance=True)
-            chunks[b"ONUN"] = cage
+        # The imported AOT2 body is not the stock M0570 body the original cape
+        # cage was tuned for. Give both the stock AOT3 cape and the AOT2 cape
+        # the larger M2621 arm colliders so the cloth does not cut through the
+        # imported arms/body while moving.
+        cage = bytearray(chunks[b"ONUN"])
+        native = native_cloth_points(cage, cape_clearance=True)
+        chunks[b"ONUN"] = cage
     references = {i: ref - 20000 for _, _, mode, ref, ids in section_rows(lod) if mode == 1 for i in ids}
     cape_donors = {}
     jacket_donors = list(JACKET_DRIVERS)

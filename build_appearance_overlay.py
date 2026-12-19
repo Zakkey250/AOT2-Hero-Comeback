@@ -19,8 +19,10 @@ from target_archive import BUILD, ResourceDB
 from target_overlay import render_group_changes, slots_for_parts, write_overlay
 
 
-def prepare_appearance(aot2, db, selected, *, simulate_cloth=False, stock_cape=False):
+def prepare_appearance(aot2, db, selected, *, simulate_cloth=False, stock_cape=False, texture_cache=None):
     """Convert the selected model, render groups, and textures without writing files."""
+    if texture_cache is None:
+        texture_cache = {}
     textures = {}
     draws = []
     limitations = []
@@ -71,7 +73,8 @@ def prepare_appearance(aot2, db, selected, *, simulate_cloth=False, stock_cape=F
                             textures[ident] = convert_eye_texture(db, part, files, adjustments=palette)
                         else:
                             textures[ident] = convert_texture(db, files["textures.g1t"], source_texture,
-                                                              adjustments=palette if bank else None, normal=packed_normal)
+                                                              adjustments=palette if bank else None, normal=packed_normal,
+                                                              cache=texture_cache)
                     by_use[use] = ident
                 if 1 not in by_use:
                     raise ValueError(f"{label}: missing AOT2 albedo binding")
@@ -103,16 +106,18 @@ def prepare_appearance(aot2, db, selected, *, simulate_cloth=False, stock_cape=F
     return replacements, textures, report
 
 
-def equipment_converter(aot2, db, equipped):
+def equipment_converter(aot2, db, equipped, *, texture_cache=None):
     from equipment_model import assemble_equipment
 
+    if texture_cache is None:
+        texture_cache = {}
     gear = {role: read_part(aot2, entry) for role, entry in equipped["parts"].items()}
     roles = {"Sword": "blade", "Grip": "blade", "Cylinder": "scabbard", "Sheath": "scabbard",
              "Panel": "blade", "Fan": "gear", "Launcher": "gear"}
 
     def convert(part, stock, add_map):
         info, files = gear[roles[part]]
-        return assemble_equipment(db, stock, part, info, files, add_map)
+        return assemble_equipment(db, stock, part, info, files, add_map, texture_cache=texture_cache)
 
     return convert
 
@@ -123,13 +128,14 @@ def build_profile(aot2, aot3, output, selected, *, equipped=None, simulate_cloth
     if output.exists() or any(output.is_relative_to(root.resolve()) for root in (aot2, aot3)):
         raise ValueError("Choose a new output folder outside both games")
     db = ResourceDB(aot3)
+    texture_cache = {}
     replacements, textures, report = prepare_appearance(aot2, db, selected, simulate_cloth=simulate_cloth,
-                                                         stock_cape=stock_cape)
+                                                         stock_cape=stock_cape, texture_cache=texture_cache)
     overlay_options = {}
     if equipped is not None:
         from equipment_route import build_equipment_route
 
-        convert = equipment_converter(aot2, db, equipped)
+        convert = equipment_converter(aot2, db, equipped, texture_cache=texture_cache)
         resources, clones, entries = build_equipment_route(aot3, db, convert)
         replacements.update(resources)
         overlay_options.update(clones=clones, arc_entries=entries)
