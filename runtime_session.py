@@ -47,14 +47,65 @@ class EffectiveAssets:
         return self.stock.blob(key)
 
 
+def _parse_filemod_order(text):
+    """Read aot3mods/files/filemods.txt with the Mod Loader's documented rules.
+
+    A line is "Name : 1" (on) or "Name : 0" (off); a leading "-" switches it
+    off, "#" starts a comment, and a later line about the same name wins
+    without moving the first position. Names match case-insensitively.
+    """
+    out = []
+    for line in (text or "").splitlines():
+        line = line.split("#", 1)[0].strip().lstrip("\ufeff").strip()
+        if not line:
+            continue
+        on = True
+        if line.startswith("-"):
+            on, line = False, line[1:].strip()
+        if ":" in line:
+            name, value = line.rsplit(":", 1)
+            if value.strip() in ("0", "1"):
+                on, line = on and value.strip() == "1", name.strip()
+        if not line:
+            continue
+        for row in out:
+            if row[0].lower() == line.lower():
+                row[1] = on
+                break
+        else:
+            out.append([line, on])
+    return out
+
+
+def _resolve_filemod_order(folders, lines):
+    """Folders in filemods.txt order, then unlisted folders (on) in name order."""
+    folders = sorted(folders, key=str.lower)
+    used, out = set(), []
+    for name, on in lines:
+        for folder in folders:
+            if folder not in used and folder.lower() == name.lower():
+                used.add(folder)
+                out.append({"name": folder, "on": on, "listed": True})
+                break
+    out += [{"name": folder, "on": True, "listed": False}
+            for folder in folders if folder not in used]
+    return out
+
+
 def active_framework(game):
     files = game / "aot3mods/files"
     if not files.is_dir():
         return game
-    loader_root = game / "aot3mods/mods"
-    loader = runpy.run_path(str(loader_root / "aot3-modloader/mlui_filemods.py"))
-    order = loader["parse_order"](loader["read_text"](files / "filemods.txt"))
-    active = [row["name"] for row in loader["resolve_order"](
+    # Do not execute the Mod Loader UI's mlui_filemods.py here. Some Mod
+    # Loader builds make that file import UI-only helpers (for example
+    # modloader_strings), which are not on the embedded Python's sys.path.
+    # Parse the one file we need (filemods.txt) with the same rules instead.
+    try:
+        text = (files / "filemods.txt").read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        text = ""
+    order = _parse_filemod_order(text)
+    active = [row["name"] for row in _resolve_filemod_order(
         [p.name for p in files.iterdir() if p.is_dir() and not p.name.startswith(".")], order) if row["on"]]
     providers = [name for name in active if name in ("Outfit Framework A", "Outfit Framework B")]
     if len(providers) > 1:

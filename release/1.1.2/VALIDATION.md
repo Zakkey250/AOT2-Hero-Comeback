@@ -1,0 +1,151 @@
+# Validation — AOT2 Hero Comeback 1.1.2
+
+## 1.1.2 startup fix
+
+Reported error:
+
+```
+No module named 'modloader_strings'
+```
+
+Cause and reproduction:
+
+- `runtime_session.active_framework()` in 1.1.1 called `runpy.run_path()` on the installed Mod Loader UI's `aot3mods/mods/aot3-modloader/mlui_filemods.py` to read `filemods.txt`.
+- Some Mod Loader builds make that UI file import a helper module such as `modloader_strings`. Hero Comeback's private Python does not put the Mod Loader UI folder on `sys.path`, so the import raised `ModuleNotFoundError` before conversion began. A regression harness with a fake `mlui_filemods.py` containing `import modloader_strings` reproduced the error on 1.1.1.
+- 1.1.2 removes that dependency. `runtime_session.py` now reads `aot3mods/files/filemods.txt` itself with `_parse_filemod_order()` and `_resolve_filemod_order()`, implementing the same rules (on/off suffixes, leading `-`, comments, a later line wins, case-insensitive names, unlisted folders on, folder order). No Mod Loader UI module is imported.
+
+Tests:
+
+- `qa/test_filemod_order.py`: 9 tests pass under Python 3.12 and the AOT3 Mod Loader bundled Python. They cover the `filemods.txt` switches/order, a fake UI module that tries to import `modloader_strings`, unlisted folders, and unrelated active File Mods supplying a resource index.
+- Parser results matched the installed Mod Loader 1.0.24 planner on representative inputs.
+- Runtime DLLs are unchanged from 1.1.1: `zzHeroComebackRuntime.dll` `4B32E1FCAE01841D256B579DF0F9902E8036978BA0EDA34372AA51071A1DC59D`, `HeroConverter.dll` `3591F092A02EC77FA64D956AE6FC3DF8E4E5C89D5BB3B2332CF1E36ED2C1EEE6`. The changed converter tool `runtime_session.py` has SHA-256 `83CE049DA8BEC77D7C3B58A6776DFC7B4E723BA34BDF54ED9C55307BCD6B92F1`.
+- In-game startup: installed the 1.1.2 tool update and launched AOT3 through Steam. Process 52196 completed conversion and loaded the headquarters save without the error:
+
+```
+21:40:04 [52196] Starting in-process AOT2 appearance and equipment conversion
+21:40:33 [52196] Installed the late CreateFileW/CreateFileA hooks for the AOT2 resource files
+21:40:33 [52196] Dynamic appearance and equipment provider ready
+21:40:33 [52196] AOT2 slot 0000; 129 resources; index from Outfit Framework B; HQ cape hidden; gear ブレイジングブレイド, ブレイジングアクセル, ブレイジングマシーナリー
+21:40:39 [52196] Opened converted AOT2 appearance from RAM
+21:41:12 [52196] Loaded appearance with cape hidden (stage 30, hub 1)
+```
+
+- `screenshots\Setsuna-1.1.2-hq-startup.jpg` shows the converted white-hat/blue-flower character at headquarters in that startup check.
+- The real AOT3 and AOT2 save files matched their pre-test backups after the run.
+- Appearance and equipment behavior is unchanged; the 1.1.1 field and table-merge validation below still applies.
+
+---
+
+# Previous validation — AOT2 Hero Comeback 1.1.1
+
+## Result
+
+The final 1.1.1 runtime was verified in the real AOT3 game with Outfit Framework 0.5.0 active. Two different AOT2 appearances were tested: the real slot 0 appearance (white hat and black cape) and a synthetic different-appearance save derived from slot 1 (orange hair, no hat, green AOT3 cloak). In both runs the returning AOT2 squad member appeared in the field with the equipped Blazing blade set. AOT3 loaded the converted appearance and equipment resources from the plugin, and the equipment-table merge preserved the active Outfit Framework rows.
+
+## Environment
+
+- Windows Steam **Attack on Titan 3**, Build ID `26917873`, executable SHA-256 `7025ed923ee5561d4102f3bcb33739039347076d05e8f7625da41d4d374fee13`
+- Windows Steam **Attack on Titan 2: Final Battle**, build `4403644`
+- **AOT3 Mod Loader** 1.0.24 (loader API version 1)
+- **Outfit Framework** 0.5.0, provider **Outfit Framework B** active
+- AOT2 saved slot 0, equipped set: **Blazing Blade**, **Blazing Accel**, **Blazing Machinery**
+- Runtime limits in the tested INI: `HideCapeAtHeadquarters=1`, `ImportEquipment=1`
+
+## Final build identity
+
+- `plugins\zzHeroComebackRuntime.dll` SHA-256: `4B32E1FCAE01841D256B579DF0F9902E8036978BA0EDA34372AA51071A1DC59D`
+- `plugins\HeroComebackRuntime\HeroConverter.dll` SHA-256: `3591F092A02EC77FA64D956AE6FC3DF8E4E5C89D5BB3B2332CF1E36ED2C1EEE6`
+- The final source, the build stage and the installed runtime files had matching SHA-256 hashes for the tools and DLLs before the launch.
+
+## In-game launch
+
+The final build was installed from the release stage and launched through Steam. The log entries below are from `plugins\HeroComebackRuntime.log` (process 31260):
+
+```
+17:35:16 [31260] Starting in-process AOT2 appearance and equipment conversion
+17:35:42 [31260] Installed the late CreateFileW/CreateFileA hooks for the AOT2 resource files
+17:35:42 [31260] Dynamic appearance and equipment provider ready
+17:35:42 [31260] AOT2 slot 0000; 129 resources; index from Outfit Framework B; HQ cape hidden; gear ブレイジングブレイド, ブレイジングアクセル, ブレイジングマシーナリー
+17:35:42 [31260] Served patched archive data0.arc from the runtime cache
+17:35:42 [31260] Served patched archive ~ml_001_outfit_framework_b_filemod.arc from the runtime cache
+17:35:47 [31260] Read effective resource index from RAM
+17:35:47 [31260] Read effective container directory from RAM
+17:35:47 [31260] Opened converted AOT2 appearance from RAM
+17:39:03 [31260] Loaded appearance with cape visible (stage 40, hub 0)
+```
+
+The last line is written when the converted character model resources are loaded for the field save. The title/loading screens advanced to the field without the earlier save-load stall.
+
+Outfit Framework's status and log for the same process:
+
+```
+folder Outfit Framework B
+patched 1
+sites 1
+menu 1
+subs 1
+top 1
+fail -
+reason ok
+```
+
+Outfit Framework logged `sub-outfits: outfit type 6: memory fault: its Clothing rows stay` at 17:35:42 and still loaded the outfit and game normally. This is the known Framework log line described in `KNOWN-ISSUES.md`.
+
+## Visual check
+
+The field check was performed in the mission save after clicking `進む` on the loading screen. The returning member is the squad member labeled `セツナ`. The screenshots in `screenshots\` show:
+
+- `Setsuna-1.1.1-equipment.png` — a crop centered on the returning member, showing the white hat, black cape, and the large Blazing blade on the back.
+- `Setsuna-1.1.1-field.jpg` — the full field view with the player, squad members and the returning member.
+
+The mounted camera angle covers part of the waist-mounted gear. The imported equipment route is the same one that was verified on foot in 1.0.0 with the blade, scabbards, and mobility gear. The 1.1.1 field check confirms the appearance and the blade, while the equipment tables include all seven route tables described below.
+
+## Reproducibility check — different appearance
+
+To confirm that conversion follows the selected save and is not cached from the first appearance, a different-appearance AOT2 save was synthesized from the real slot 1 save. The real save was only read. A test `SAVEDATA` directory held a slot 0 copy with two palette selections changed in the decoded appearance record:
+
+- Hair palette `18 -> 22` (source swatch `874c46`, test swatch `ffb56c`)
+- Inner clothing palette `35 -> 7` (source swatch `22341e`, test swatch `d33c41`)
+
+The variant keeps slot 1's hair selection 63, has no accessory (no AOT2 hat) and no saved AOT2 cape part, and still equips Blazing Blade / Blazing Accel / Blazing Machinery (equipment IDs 116 / 115 / 115). The body checksum was recalculated and the save was re-encrypted. Generator: `qa/make_repro_variant.py`. Fixture: `SAVEDATA\Attack on Titan2_AOT2_PK_WIN0000.dat`, SHA-256 `c51259762c85b4e0dee3b04aa88b32831de74c2fa20d2c17163a345201b5d6d8`. Source slot 1 SHA-256: `0da54b13d71c920cf4d216a909d0e2400cb55dc410ffc345afd571bc038fa9fb`.
+
+Offline conversion of the fixture produced `AOT2 slot 0000; 121 resources; index from Outfit Framework B; HQ cape hidden; gear ブレイジングブレイド, ブレイジングアクセル, ブレイジングマシーナリー` (the real slot 0 run produced 129 resources). In the game, `[AOT2] Slot=0` and `SaveDirectory=<test SAVEDATA>` were set temporarily. Process 49260 loaded the variant:
+
+```
+19:14:17 [49260] AOT2 slot 0000; 121 resources; index from Outfit Framework B; HQ cape hidden; gear ブレイジングブレイド, ブレイジングアクセル, ブレイジングマシーナリー
+19:14:22 [49260] Opened converted AOT2 appearance from RAM
+19:17:55 [49260] Loaded appearance with cape visible (stage 40, hub 0)
+```
+
+In the field the squad member labeled `セツナ` had short orange hair, no white hat, the AOT3 green cloak and red inner clothing, and the same large Blazing blade on the back. The appearance is clearly different from the slot 0 result, while the gear remains. See `Setsuna-1.1.1-variant-equipment.png`, `Setsuna-1.1.1-variant-field.jpg`, and `Setsuna-1.1.1-appearance-comparison.jpg`.
+
+After the test the INI was restored to `Slot=` with no `SaveDirectory`, and the runtime cache was cleaned. The real AOT2 slot 0/1 saves and the AOT3 saves matched the pre-test backup hashes after both runs.
+
+## Equipment table merge check
+
+The final code was also checked offline against the AOT2 slot 0 save and the active Outfit Framework B provider, without changing the running game's cache:
+
+- The redirect manifest contained two groups:
+  - `data0.arc` → `00_data0.arc`
+  - `outfit_framework_b_8f146046__entries.arc` and `~ml_001_outfit_framework_b_filemod.arc` → `01_outfit_framework_b_8f146046__entries.arc`
+- Table 164, 187, 263 and 438 were changed only in the `data0.arc` copy. Each decrypted table matched the proven 1.0.0 reference entry byte-for-byte.
+- Tables 166, 182 and 421 were changed only in the Outfit Framework B copy. For each table, every row outside the equipment route rows matched the unmodified Outfit Framework B table, and every route row matched the 1.0.0 reference entry:
+
+  | Table | Changed rows | Result |
+  | --- | --- | --- |
+  | 166 | 57, 58, 59, 60, 61, 62, 75 | Route-only change; Framework rows preserved |
+  | 182 | 450 | Route-only change; Framework rows preserved |
+  | 421 | 1784, 1812, 1841, 1870, 1928, 1958, 2016 | Route-only change; Framework rows preserved |
+
+- The stock `data0.arc` copies of tables 166, 182 and 421 were not chosen for patching; the winning copies are the Outfit Framework B ones.
+- The runtime report for the offline check was `AOT2 slot 0000; 129 resources; index from Outfit Framework B; HQ cape hidden; gear ブレイジングブレイド, ブレイジングアクセル, ブレイジングマシーナリー`.
+
+This confirms that the equipment transfer is merged with, rather than replacing, the active Outfit Framework tables.
+
+## Scope and limits
+
+- The final in-game checks used AOT2 slot 0 and the synthetic slot 1-derived variant, `ImportEquipment=1`, and Outfit Framework B. The appearance-only path (`ImportEquipment=0`) and Outfit Framework A were verified with earlier 1.0/1.1.0 builds; they were not re-launched for this 1.1.1 verification.
+- Airborne mobility-gear clipping was not tested. The 1.0.0 equipment reference was checked on foot, including the scabbards and waist gear.
+- AOT3's own startup crashes and the existing Outfit Framework log message are unrelated to the equipment merge and are listed in `KNOWN-ISSUES.md`.
+- The AOT3 save was backed up before testing. AOT2 saves were read only.
+- The real AOT3 and AOT2 save files matched the pre-test backups after the verification and reproducibility runs.

@@ -23,3 +23,13 @@ AOT3, and restore the INI after the test. The runtime log should report
 Do not point `--output-dir` at the real AOT2 save directory. The test must not
 change the user's saves. Do not commit fixture saves, logs, or game data to
 the repository.
+
+`test_filemod_order.py` contains regression tests for reading
+`aot3mods/files/filemods.txt` without executing the Mod Loader UI's
+`mlui_filemods.py`. That dependency caused the 1.1.1 startup error
+`No module named 'modloader_strings'` on Mod Loader builds whose UI imports
+that helper. Run from the repository root:
+
+```powershell
+py -3 -B -m unittest qa.test_filemod_order
+```

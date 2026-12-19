@@ -21,6 +21,7 @@ __pycache__/
 qa/*
 !qa/README.md
 !qa/make_repro_variant.py
+!qa/test_filemod_order.py
 qa-tables/
 *.arc
 *.fdata
